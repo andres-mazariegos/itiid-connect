@@ -76,6 +76,38 @@ revisar('PATCH (actualizar)', (await pedir('PATCH', `/api/citas/${id}`, { estado
 
 revisar('DELETE (borrar)', (await pedir('DELETE', `/api/citas/${id}`, undefined, true)).estado, 204);
 revisar('DELETE otra vez', (await pedir('DELETE', `/api/citas/${id}`, undefined, true)).estado, 404);
+// Identificación con matrícula y calendario (sql/10)
+const yo = await pedir('GET', '/api/estudiantes/243790');
+revisar('GET /api/estudiantes/243790 (identificarse)', yo.estado, 200);
+revisar('  ...sin correo y con inicial del apellido', String(!JSON.stringify(yo.datos).includes('@') && yo.datos.estudiante.nombre.endsWith('.')), 'true');
+revisar('GET matrícula que no existe', (await pedir('GET', '/api/estudiantes/000000')).estado, 404);
+revisar('GET matrícula mal escrita', (await pedir('GET', '/api/estudiantes/12ab')).estado, 400);
+revisar('GET tablero de horas libres', (await pedir('GET', '/api/estudiantes/243790/tablero?dias=7')).estado, 200);
+const cal = await pedir('GET', '/api/calendario');
+revisar('GET /api/calendario', cal.estado, 200);
+const captura = cal.datos.datos.find((f) => f.tipo === 'captura_calificaciones');
+
+const ajeno = yo.datos.docentes.find((d) => !d.es_tutor).id_docente;
+const todos = docs.datos.datos.map((d) => d.id_docente);
+const noEsMio = todos.find((x) => !yo.datos.docentes.some((d) => d.id_docente === x));
+revisar('POST con un docente que no es de tu grupo', (await pedir('POST', '/api/citas', {
+  matricula: '243790', id_docente: noEsMio, fecha, hora_inicio: libre.hora_inicio, hora_fin: libre.hora_fin, motivo: 'No es mi docente',
+})).estado, 422);
+revisar('POST tutoría con quien no es tu tutor', (await pedir('POST', '/api/citas', {
+  matricula: '243790', id_docente: ajeno, fecha, hora_inicio: libre.hora_inicio, hora_fin: libre.hora_fin, motivo: 'Tutoría', tipo: 'tutoria',
+})).estado, 422);
+if (captura) {
+  const despues = new Date(`${captura.fecha}T00:00:00Z`); despues.setUTCDate(despues.getUTCDate() + 1);
+  if (despues.getUTCDay() === 0) despues.setUTCDate(despues.getUTCDate() + 1);
+  revisar('POST revisión de calificación después de la captura en SIAUP', (await pedir('POST', '/api/citas', {
+    matricula: '243790', id_docente: ajeno, fecha: despues.toISOString().slice(0, 10),
+    hora_inicio: '19:00', hora_fin: '19:30', motivo: '¿Por qué tengo esa calificación?', tipo: 'revision_calificacion',
+  })).estado, 422);
+}
+revisar('POST tipo inválido', (await pedir('POST', '/api/citas', {
+  matricula: '243790', id_docente: ajeno, fecha, hora_inicio: '19:00', hora_fin: '19:30', motivo: 'Tipo raro', tipo: 'chisme',
+})).estado, 400);
+
 revisar('GET ruta inexistente', (await pedir('GET', '/api/nada')).estado, 404);
 revisar('GET /api/bitacora con clave', (await pedir('GET', '/api/bitacora?limite=5', undefined, true)).estado, 200);
 

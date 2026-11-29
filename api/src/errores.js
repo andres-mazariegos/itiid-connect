@@ -18,6 +18,10 @@ function desdePostgres(err) {
       const m = err.message;
       if (m.startsWith('Conflicto')) return new ErrorHttp(409, m);
       if (m.startsWith('No hay un estudiante') || m.startsWith('El docente')) return new ErrorHttp(404, m);
+      // Reglas del negocio: no es tu docente, ya pasó la captura en SIAUP, día inhábil
+      if (m.startsWith('No permitido') || m.startsWith('Fuera de plazo') || m.startsWith('Día inhábil')) {
+        return new ErrorHttp(422, m);
+      }
       return new ErrorHttp(400, m);
     }
     case '23514': return new ErrorHttp(400, 'Los datos no cumplen las reglas de la base (CHECK).');

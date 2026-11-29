@@ -8,6 +8,7 @@ import {
 } from './seguridad.js';
 import rutasCitas from './rutas/citas.js';
 import rutasDocentes from './rutas/docentes.js';
+import rutasEstudiantes from './rutas/estudiantes.js';
 import rutasSistema from './rutas/sistema.js';
 
 export function crearApp() {
@@ -29,6 +30,7 @@ export function crearApp() {
   api.use((req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
   api.use('/', rutasSistema);
   api.use('/docentes', rutasDocentes);
+  api.use('/estudiantes', rutasEstudiantes);
   api.use('/citas', rutasCitas);
   api.use((req, res, next) => next(new ErrorHttp(404, 'Esa ruta no existe en la API.')));
   app.use('/api', api);

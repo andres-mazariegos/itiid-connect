@@ -77,8 +77,8 @@ export function registrarPeticiones(req, res, next) {
       fecha: new Date().toISOString(),
       id_peticion: req.id,
       metodo: METODOS.includes(req.method) ? req.method : 'OTRO',
-      // Solo la ruta, sin "?..." (ahí puede venir una matrícula)
-      ruta: (req.originalUrl.split('?')[0] || '/').slice(0, 200),
+      // Solo la ruta, sin "?..." y con la matrícula tapada: /api/estudiantes/:matricula
+      ruta: (req.originalUrl.split('?')[0] || '/').replace(/\/estudiantes\/[^/]+/, '/estudiantes/:matricula').slice(0, 200),
       estado_http: res.statusCode,
       duracion_ms: Math.round(ms * 100) / 100,
       ip: (req.ip || '').slice(0, 64),

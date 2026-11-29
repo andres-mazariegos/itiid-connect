@@ -44,6 +44,16 @@ export const limiteEscritura = rateLimit({
   handler: respuesta429,
 });
 
+// Identificarse con matrícula: 40 por minuto por IP. Evita que alguien
+// recorra todas las matrículas para ver quién existe.
+export const limiteIdentificacion = rateLimit({
+  windowMs: 60_000,
+  limit: 40,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler: respuesta429,
+});
+
 // Intentos con token equivocado: 10 cada 15 minutos por IP
 export const limiteIntentosToken = rateLimit({
   windowMs: 15 * 60_000,

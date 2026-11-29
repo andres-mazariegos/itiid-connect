@@ -24,7 +24,7 @@ def intentar(matricula, espera):
     try:
         with conn.transaction():
             fila = conn.execute(
-                "SELECT registrar_cita(%s, 2, proximo(5), '16:00', '16:30', 'Prueba de concurrencia')",
+                "SELECT registrar_cita(%s, 3, proximo(5), '16:00', '16:30', 'Prueba de concurrencia')",
                 (matricula,)).fetchone()
             time.sleep(espera)          # simulamos que esta transacción tarda en terminar
         with salida:
@@ -43,7 +43,7 @@ if __name__ == "__main__":
     conn.commit()
     conn.close()
 
-    print("Dos estudiantes piden al docente 2, el próximo viernes de 16:00 a 16:30...\n")
+    print("Dos estudiantes piden al docente 3 (JAMM, les da Seguridad Informática), el próximo viernes de 16:00 a 16:30...\n")
     a = threading.Thread(target=intentar, args=("243702", 2))
     b = threading.Thread(target=intentar, args=("243691", 2))
     a.start(); b.start()

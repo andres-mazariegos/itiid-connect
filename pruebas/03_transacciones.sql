@@ -2,7 +2,7 @@
 -- ITIID Connect · pruebas/03_transacciones.sql
 -- Transacciones y validación de conflictos. Corre cada bloque por
 -- separado. proximo(1) = el próximo lunes, para no usar fechas fijas.
--- Recuerda: la docente 1 (Laura) tiene clase los lunes de 10:00 a 12:00.
+-- Recuerda: la docente 1 (MVRL) le da clase a 7C; todos los estudiantes de prueba son de 7C.
 -- =====================================================================
 SET search_path TO itiid;
 

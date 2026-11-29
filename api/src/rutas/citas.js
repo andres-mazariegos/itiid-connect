@@ -1,4 +1,4 @@
-// /api/citas: el CRUD de citas de asesoría
+// /api/citas: el CRUD de citas (asesoría, tutoría o revisión de calificación)
 //   POST   /api/citas      crear (cualquiera, con su matrícula)
 //   GET    /api/citas      leer  (con ?matricula= o con clave de docente)
 //   GET    /api/citas/:id  leer una (docente)
@@ -18,7 +18,7 @@ import {
 const router = Router();
 
 const COLUMNAS = `id_cita, fecha, horario, docente, id_docente, matricula, estudiante,
-                  motivo, estado, observaciones`;
+                  tipo, motivo, estado, observaciones`;
 
 async function citaPorId(id) {
   const { rows } = await consulta(`SELECT ${COLUMNAS} FROM itiid.vw_citas WHERE id_cita = $1`, [id]);
@@ -40,6 +40,7 @@ router.get('/', protegerBase, async (req, res) => {
   const agregar = (sql, valor) => { valores.push(valor); condiciones.push(sql.replace('?', `$${valores.length}`)); };
   if (f.matricula) agregar('matricula = ?', f.matricula);
   if (f.estado) agregar('estado = ?', f.estado);
+  if (f.tipo) agregar('tipo = ?', f.tipo);
   if (f.docente) agregar('id_docente = ?', f.docente);
   if (f.desde) agregar('fecha >= ?', f.desde);
   if (f.hasta) agregar('fecha <= ?', f.hasta);
@@ -74,10 +75,11 @@ router.get('/:id', limiteIntentosToken, requiereToken, async (req, res) => {
 router.post('/', limiteEscritura, protegerBase, async (req, res) => {
   const c = validarNuevaCita(req.body);
   const { rows } = await consulta(
-    'SELECT itiid.registrar_cita($1, $2, $3, $4, $5, $6) AS id_cita',
-    [c.matricula, c.idDocente, c.fecha, c.inicio, c.fin, c.motivo],
+    'SELECT itiid.registrar_cita($1, $2, $3, $4, $5, $6, $7) AS id_cita',
+    [c.matricula, c.idDocente, c.fecha, c.inicio, c.fin, c.motivo, c.tipo],
   );
   olvidar('resumen');
+  olvidar('tablero:');
   const nueva = await citaPorId(rows[0].id_cita);
   res.status(201).location(`/api/citas/${nueva.id_cita}`).json(nueva);
 });
@@ -100,6 +102,7 @@ router.patch('/:id', limiteIntentosToken, requiereToken, limiteEscritura, proteg
   );
   if (r.rowCount === 0) throw new ErrorHttp(404, 'No existe esa cita.');
   olvidar('resumen');
+  olvidar('tablero:');
   res.json(await citaPorId(id));
 });
 
@@ -109,6 +112,7 @@ router.delete('/:id', limiteIntentosToken, requiereToken, limiteEscritura, prote
   const r = await consulta('DELETE FROM itiid.citas WHERE id_cita = $1', [id]);
   if (r.rowCount === 0) throw new ErrorHttp(404, 'No existe esa cita.');
   olvidar('resumen');
+  olvidar('tablero:');
   res.status(204).end();
 });
 

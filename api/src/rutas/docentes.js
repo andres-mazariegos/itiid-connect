@@ -7,8 +7,6 @@ import { esFechaValida, minutos, validarId } from '../validar.js';
 
 const router = Router();
 
-const INICIO_DIA = 7 * 60;   // 07:00
-const FIN_DIA = 20 * 60;     // 20:00
 const BLOQUE = 30;           // citas de 30 min en la lista de horas libres
 
 async function existeDocente(id) {
@@ -70,17 +68,33 @@ router.get('/:id/agenda', async (req, res) => {
   const diaSemana = new Date(`${fecha}T00:00:00Z`).getUTCDay(); // 0 = domingo
   const hoy = new Date().toISOString().slice(0, 10);
   let nota = null;
-  let libres = [];
+  const libres = [];
 
-  if (diaSemana === 0) nota = 'No hay asesorías en domingo.';
+  if (diaSemana === 0) nota = 'No hay citas en domingo.';
   else if (fecha <= hoy) nota = 'Las citas se agendan a partir de mañana.';
   else {
-    for (let t = INICIO_DIA; t + BLOQUE <= FIN_DIA; t += BLOQUE) {
-      const choca = rows.some((b) => t < minutos(b.hora_fin) && t + BLOQUE > minutos(b.hora_inicio));
-      if (!choca) {
-        const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    // Los ratos libres los calcula la base (horas_libres, sql/10);
+    // aquí solo se parten en bloques de 30 minutos para elegir uno.
+    const { rows: ratos } = await consulta(
+      `SELECT to_char(desde, 'HH24:MI') AS desde, to_char(hasta, 'HH24:MI') AS hasta
+       FROM itiid.horas_libres($1, $2, $2)`,
+      [id, fecha],
+    );
+    const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    for (const r of ratos) {
+      for (let t = minutos(r.desde); t + BLOQUE <= minutos(r.hasta); t += BLOQUE) {
         libres.push({ hora_inicio: hhmm(t), hora_fin: hhmm(t + BLOQUE) });
       }
+    }
+    if (!libres.length) {
+      const { rows: cal } = await consulta(
+        `SELECT descripcion FROM itiid.vw_calendario_activo WHERE tipo = 'dia_inhabil' AND fecha = $1
+         UNION ALL
+         SELECT 'Fuera del cuatrimestre' FROM itiid.periodos
+         WHERE estado = 'activo' AND $1::DATE NOT BETWEEN fecha_inicio AND fecha_fin`,
+        [fecha],
+      );
+      nota = cal.length ? `Sin citas: ${cal[0].descripcion.toLowerCase()}.` : 'Ese día no tiene horas libres.';
     }
   }
 

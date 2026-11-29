@@ -61,10 +61,11 @@ def agendar(conn):
     inicio = input("  Hora de inicio: ").strip()
     fin = input("  Hora de fin: ").strip()
     motivo = input("  Motivo: ").strip()
+    tipo = input("  Tipo (asesoria/tutoria/revision_calificacion) [asesoria]: ").strip() or "asesoria"
     try:
         with conn.transaction():                       # BEGIN ... COMMIT / ROLLBACK
-            fila = conn.execute("SELECT registrar_cita(%s, %s, %s, %s, %s, %s)",
-                                (matricula, id_docente, fecha, inicio, fin, motivo)).fetchone()
+            fila = conn.execute("SELECT registrar_cita(%s, %s, %s, %s, %s, %s, %s)",
+                                (matricula, id_docente, fecha, inicio, fin, motivo, tipo)).fetchone()
         print(f"\n  Cita registrada con el número {fila[0]}.\n")
     except psycopg.Error as e:                         # la transacción ya se deshizo sola
         print(f"\n  No se registró: {e.diag.message_primary}\n")

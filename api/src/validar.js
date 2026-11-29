@@ -4,8 +4,9 @@
 import { ErrorHttp } from './errores.js';
 
 export const ESTADOS = ['pendiente', 'confirmada', 'cancelada', 'atendida'];
+export const TIPOS = ['asesoria', 'tutoria', 'revision_calificacion'];
 
-const RE_MATRICULA = /^[0-9]{6}$/;
+export const RE_MATRICULA = /^[0-9]{6}$/;
 const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const RE_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -44,9 +45,12 @@ export function validarId(valor, nombre = 'id') {
 }
 
 export function validarNuevaCita(cuerpo) {
-  soloCampos(cuerpo, ['matricula', 'id_docente', 'fecha', 'hora_inicio', 'hora_fin', 'motivo']);
-  const { matricula, id_docente: idDocente, fecha, hora_inicio: inicio, hora_fin: fin, motivo } = cuerpo;
+  soloCampos(cuerpo, ['matricula', 'id_docente', 'fecha', 'hora_inicio', 'hora_fin', 'motivo', 'tipo']);
+  const {
+    matricula, id_docente: idDocente, fecha, hora_inicio: inicio, hora_fin: fin, motivo, tipo = 'asesoria',
+  } = cuerpo;
   const p = [];
+  if (!TIPOS.includes(tipo)) p.push(`tipo: uno de ${TIPOS.join(', ')}.`);
 
   if (typeof matricula !== 'string' || !RE_MATRICULA.test(matricula)) p.push('matricula: deben ser 6 dígitos.');
   if (!idValido(idDocente)) p.push('id_docente: número entero positivo.');
@@ -65,7 +69,7 @@ export function validarNuevaCita(cuerpo) {
 
   revisar(p);
   return {
-    matricula, idDocente: Number(idDocente), fecha, inicio, fin, motivo: motivoLimpio,
+    matricula, idDocente: Number(idDocente), fecha, inicio, fin, motivo: motivoLimpio, tipo,
   };
 }
 
@@ -95,6 +99,10 @@ export function validarFiltrosCitas(q) {
   if (q.estado !== undefined) {
     if (!ESTADOS.includes(q.estado)) p.push('estado inválido.');
     else f.estado = q.estado;
+  }
+  if (q.tipo !== undefined) {
+    if (!TIPOS.includes(q.tipo)) p.push('tipo inválido.');
+    else f.tipo = q.tipo;
   }
   if (q.matricula !== undefined) {
     if (!RE_MATRICULA.test(String(q.matricula))) p.push('matricula: 6 dígitos.');

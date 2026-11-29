@@ -33,7 +33,22 @@ router.get('/salud', async (req, res) => {
 // GET /api/resumen -> cuántas citas hay por estado
 router.get('/resumen', async (req, res) => {
   const datos = await conCache('resumen', 10, async () => {
-    const { rows } = await consulta('SELECT estado, total FROM itiid.vw_resumen_citas ORDER BY estado');
+    const [estados, tipos] = await Promise.all([
+      consulta('SELECT estado, total FROM itiid.vw_resumen_citas'),
+      consulta('SELECT tipo, total FROM itiid.vw_citas_por_tipo'),
+    ]);
+    return { estados: estados.rows, tipos: tipos.rows };
+  });
+  res.json({ datos: datos.estados, por_tipo: datos.tipos });
+});
+
+// GET /api/calendario -> fechas del cuatrimestre activo (captura en SIAUP, inhábiles...)
+router.get('/calendario', async (req, res) => {
+  const datos = await conCache('calendario', 300, async () => {
+    const { rows } = await consulta(
+      `SELECT periodo, tipo, to_char(fecha, 'YYYY-MM-DD') AS fecha, descripcion, dias_restantes
+       FROM itiid.vw_calendario_activo ORDER BY fecha`,
+    );
     return rows;
   });
   res.json({ datos });
