@@ -17,12 +17,12 @@ COMMIT;
 SELECT * FROM vw_citas WHERE matricula = '243810' ORDER BY id_cita DESC LIMIT 1;
 
 -- ---------------------------------------------------------------------
--- Bloque B · Conflicto con una CLASE (lunes 10:30, la docente está dando clase)
+-- Bloque B · Conflicto con una CLASE (lunes 14:30: MVRL da Bases de Datos en la Nube a 7C de 14:00 a 16:00)
 -- Esperado: ERROR  Conflicto: el docente tiene clase en ese horario
 -- Como hubo error, la transacción se cancela: hay que cerrar con ROLLBACK.
 -- ---------------------------------------------------------------------
 BEGIN;
-SELECT registrar_cita('243655', 1, proximo(1), '10:30', '11:00', 'Revisión de práctica');
+SELECT registrar_cita('243655', 1, proximo(1), '14:30', '15:00', 'Revisión de práctica');
 ROLLBACK;
 
 -- ---------------------------------------------------------------------

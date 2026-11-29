@@ -65,6 +65,48 @@ GROUP BY e.orden, e.estado
 ORDER BY e.orden;
 
 -- ---------------------------------------------------------------------
+-- Vistas que usa la API (se actualizan, no se borran)
+--   vw_citas: se le agregan al final id_docente, hora_inicio y hora_fin
+--             para que la API pueda filtrar por docente y ordenar por hora.
+--             (CREATE OR REPLACE VIEW solo deja agregar columnas al final.)
+--   vw_carga_docente: el grupo ahora dice la carrera cuando no es ITIID
+--             (hay un 7A de ITIID, otro de IN y otro de IAS).
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW vw_citas WITH (security_invoker = true) AS
+SELECT c.id_cita,
+       c.fecha,
+       to_char(c.hora_inicio, 'HH24:MI') || '-' || to_char(c.hora_fin, 'HH24:MI') AS horario,
+       d.nombre || ' ' || d.apellidos  AS docente,
+       e.matricula,
+       e.nombre || ' ' || e.apellidos  AS estudiante,
+       c.motivo,
+       c.estado,
+       c.observaciones,
+       c.id_docente,
+       c.hora_inicio,
+       c.hora_fin
+FROM citas c
+JOIN docentes d    ON d.id_docente    = c.id_docente
+JOIN estudiantes e ON e.id_estudiante = c.id_estudiante;
+
+CREATE OR REPLACE VIEW vw_carga_docente AS
+SELECT d.id_docente,
+       d.nombre || ' ' || d.apellidos AS docente,
+       m.nombre                       AS materia,
+       (g.nombre_grupo || CASE WHEN g.carrera <> 'ITIID' THEN ' ' || g.carrera ELSE '' END)::VARCHAR(10) AS grupo,
+       (ARRAY['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'])[h.dia] AS dia,
+       to_char(h.hora_inicio, 'HH24:MI') || '-' || to_char(h.hora_fin, 'HH24:MI') AS horario,
+       h.aula,
+       h.dia AS num_dia,
+       h.hora_inicio
+FROM asignaciones a
+JOIN docentes d ON d.id_docente = a.id_docente
+JOIN materias m ON m.id_materia = a.id_materia
+JOIN grupos   g ON g.id_grupo   = a.id_grupo
+JOIN periodos p ON p.id_periodo = a.id_periodo AND p.estado = 'activo'
+JOIN horarios h ON h.id_asignacion = a.id_asignacion;
+
+-- ---------------------------------------------------------------------
 -- Rol y usuario de la API
 -- ---------------------------------------------------------------------
 DO $$

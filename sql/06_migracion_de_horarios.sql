@@ -62,15 +62,35 @@ INSERT INTO periodos (nombre, fecha_inicio, fecha_fin, estado) VALUES
 -- Por privacidad el sistema trabaja con la clave; el correo se usa solo
 -- para contacto institucional.
 INSERT INTO docentes (clave_docente, nombre, apellidos, correo, especialidad) VALUES
-  ('MVRL', 'Montserrat Viridiana', 'Ramos López', 'mvrl@upchiapas.edu.mx', NULL);  -- correo de ejemplo: pon el institucional
-  -- PENDIENTE: los otros 8 docentes, con este mismo formato:
-  -- ,('XXXX', 'Nombre', 'Apellidos', 'xxxx@upchiapas.edu.mx', NULL)
+  ('MVRL', 'Montserrat Viridiana', 'Ramos López', 'mvrl@upchiapas.edu.mx', NULL),
+  ('HISC', 'Docente', 'HISC', 'hisc@ejemplo.upchiapas.edu.mx', NULL),
+  ('JAMM', 'Docente', 'JAMM', 'jamm@ejemplo.upchiapas.edu.mx', NULL),
+  ('CADH', 'Docente', 'CADH', 'cadh@ejemplo.upchiapas.edu.mx', NULL),
+  ('JRVG', 'Docente', 'JRVG', 'jrvg@ejemplo.upchiapas.edu.mx', NULL),
+  ('RCHC', 'Docente', 'RCHC', 'rchc@ejemplo.upchiapas.edu.mx', NULL),
+  ('JPVC', 'Docente', 'JPVC', 'jpvc@ejemplo.upchiapas.edu.mx', NULL),
+  ('EJPS', 'Docente', 'EJPS', 'ejps@ejemplo.upchiapas.edu.mx', NULL),
+  ('IUNS', 'Docente', 'IUNS', 'iuns@ejemplo.upchiapas.edu.mx', NULL);
+-- Los otros 8 van con su clave en lugar del nombre porque el repositorio y la
+-- página son públicos. Sus nombres reales se cargan aparte con
+-- nombres_docentes_privado.sql (no está en GitHub).
 
 -- Materias (14). creditos queda NULL si no está confirmado.
 INSERT INTO materias (clave_materia, nombre, creditos) VALUES
-  ('O-BDEN-3', 'Optativa I: Bases de Datos en la Nube', 5.63);
-  -- PENDIENTE: las otras 13 materias:
-  -- ,('CLAVE', 'Nombre de la materia', NULL)
+  ('O-BDEN-3', 'Optativa I: Bases de Datos en la Nube', 5.63),
+  ('SEG-07', 'Seguridad Informática', NULL),
+  ('FIA-07', 'Fundamentos de Inteligencia Artificial', NULL),
+  ('FPT-07', 'Formulación de Proyectos de Tecnología', NULL),
+  ('HAG-07', 'Habilidades Gerenciales', NULL),
+  ('ETI-07', 'Ética y Legislación en Tecnologías de la Información', NULL),
+  ('ING6-07', 'Inglés 6', NULL),
+  ('AWS-05', 'Aplicaciones Web Orientadas a Servicios', NULL),
+  ('ADS-04', 'Análisis y Diseño de Software', NULL),
+  ('DAM-04', 'Desarrollo de Aplicaciones Móviles', NULL),
+  ('ING4-04', 'Inglés 4', NULL),
+  ('ING3-03', 'Inglés 3', NULL),
+  ('FMA-01', 'Fundamentos Matemáticos', NULL),
+  ('FRE-01', 'Fundamentos de Redes', NULL);
 
 -- Bloques de clase tal como vienen en el horario publicado (97).
 -- Un renglón por bloque. A partir de aquí se crean solos los grupos,
@@ -87,10 +107,106 @@ CREATE TEMP TABLE carga_horario (
     aula          VARCHAR(20)
 ) ON COMMIT DROP;
 
--- PENDIENTE: pegar aquí los 97 bloques que generó el programa en Python.
--- INSERT INTO carga_horario VALUES
---   ('MVRL', 'O-BDEN-3', '7C', 'ITIID', 2, '07:00', '09:00', NULL),
---   ...;
+-- Los 97 bloques, tomados de las fotos del horario publicado en el edificio.
+-- (docente, materia, grupo, carrera, día, inicio, fin, aula)
+INSERT INTO carga_horario VALUES
+  ('MVRL', 'O-BDEN-3', '7C', 'ITIID', 1, '14:00', '16:00', NULL),
+  ('MVRL', 'O-BDEN-3', '7C', 'ITIID', 4, '10:00', '12:00', NULL),
+  ('MVRL', 'O-BDEN-3', '7C', 'ITIID', 5, '12:00', '14:00', NULL),
+  ('MVRL', 'DAM-04', '4C', 'ITIID', 2, '14:00', '16:00', NULL),
+  ('MVRL', 'DAM-04', '4C', 'ITIID', 4, '14:00', '16:00', NULL),
+  ('MVRL', 'DAM-04', '4C', 'ITIID', 5, '08:00', '10:00', NULL),
+  ('MVRL', 'DAM-04', '4D', 'ITIID', 2, '12:00', '14:00', NULL),
+  ('MVRL', 'DAM-04', '4D', 'ITIID', 4, '12:00', '14:00', NULL),
+  ('MVRL', 'DAM-04', '4D', 'ITIID', 5, '10:00', '12:00', NULL),
+  ('HISC', 'O-BDEN-3', '7A', 'ITIID', 2, '10:00', '12:00', NULL),
+  ('HISC', 'O-BDEN-3', '7A', 'ITIID', 4, '09:00', '11:00', NULL),
+  ('HISC', 'O-BDEN-3', '7A', 'ITIID', 5, '10:00', '12:00', NULL),
+  ('HISC', 'O-BDEN-3', '7B', 'ITIID', 1, '11:00', '13:00', NULL),
+  ('HISC', 'O-BDEN-3', '7B', 'ITIID', 2, '08:00', '10:00', NULL),
+  ('HISC', 'O-BDEN-3', '7B', 'ITIID', 4, '14:00', '16:00', NULL),
+  ('JAMM', 'SEG-07', '7A', 'ITIID', 2, '12:00', '14:00', NULL),
+  ('JAMM', 'SEG-07', '7A', 'ITIID', 4, '14:00', '16:00', NULL),
+  ('JAMM', 'SEG-07', '7A', 'ITIID', 5, '14:00', '16:00', NULL),
+  ('JAMM', 'SEG-07', '7B', 'ITIID', 1, '13:00', '15:00', NULL),
+  ('JAMM', 'SEG-07', '7B', 'ITIID', 3, '08:00', '10:00', NULL),
+  ('JAMM', 'SEG-07', '7B', 'ITIID', 5, '12:00', '14:00', NULL),
+  ('JAMM', 'SEG-07', '7C', 'ITIID', 1, '10:00', '12:00', NULL),
+  ('JAMM', 'SEG-07', '7C', 'ITIID', 3, '14:00', '16:00', NULL),
+  ('JAMM', 'SEG-07', '7C', 'ITIID', 5, '08:00', '10:00', NULL),
+  ('JAMM', 'AWS-05', '5A', 'ITIID', 1, '08:00', '10:00', NULL),
+  ('JAMM', 'AWS-05', '5A', 'ITIID', 2, '14:00', '16:00', NULL),
+  ('JAMM', 'AWS-05', '5A', 'ITIID', 3, '12:00', '14:00', NULL),
+  ('CADH', 'FIA-07', '7A', 'ITIID', 2, '08:00', '10:00', NULL),
+  ('CADH', 'FIA-07', '7A', 'ITIID', 3, '14:00', '16:00', NULL),
+  ('CADH', 'FIA-07', '7A', 'ITIID', 4, '12:00', '14:00', NULL),
+  ('CADH', 'FIA-07', '7B', 'ITIID', 1, '08:00', '10:00', NULL),
+  ('CADH', 'FIA-07', '7B', 'ITIID', 2, '14:00', '16:00', NULL),
+  ('CADH', 'FIA-07', '7B', 'ITIID', 3, '10:00', '12:00', NULL),
+  ('CADH', 'FIA-07', '7C', 'ITIID', 2, '10:00', '12:00', NULL),
+  ('CADH', 'FIA-07', '7C', 'ITIID', 3, '12:00', '14:00', NULL),
+  ('CADH', 'FIA-07', '7C', 'ITIID', 5, '10:00', '12:00', NULL),
+  ('JRVG', 'FPT-07', '7A', 'ITIID', 1, '10:00', '12:00', NULL),
+  ('JRVG', 'FPT-07', '7A', 'ITIID', 5, '08:00', '10:00', NULL),
+  ('JRVG', 'FPT-07', '7B', 'ITIID', 2, '12:00', '14:00', NULL),
+  ('JRVG', 'FPT-07', '7B', 'ITIID', 3, '14:00', '16:00', NULL),
+  ('JRVG', 'FPT-07', '7C', 'ITIID', 1, '08:00', '10:00', NULL),
+  ('JRVG', 'FPT-07', '7C', 'ITIID', 4, '08:00', '10:00', NULL),
+  ('JRVG', 'FMA-01', '1C', 'ITIID', 1, '12:00', '14:00', NULL),
+  ('JRVG', 'FMA-01', '1C', 'ITIID', 3, '08:00', '10:00', NULL),
+  ('JRVG', 'FMA-01', '1C', 'ITIID', 4, '12:00', '13:00', NULL),
+  ('JRVG', 'FMA-01', '1C', 'ITIID', 5, '14:00', '16:00', NULL),
+  ('RCHC', 'ETI-07', '7C', 'ITIID', 2, '13:00', '15:00', NULL),
+  ('RCHC', 'ETI-07', '7C', 'ITIID', 3, '08:00', '09:00', NULL),
+  ('RCHC', 'ETI-07', '7C', 'ITIID', 4, '15:00', '16:00', NULL),
+  ('RCHC', 'ADS-04', '4A', 'ITIID', 1, '14:00', '15:00', NULL),
+  ('RCHC', 'ADS-04', '4A', 'ITIID', 2, '10:00', '11:00', NULL),
+  ('RCHC', 'ADS-04', '4A', 'ITIID', 5, '12:00', '15:00', NULL),
+  ('RCHC', 'ADS-04', '4B', 'ITIID', 1, '10:00', '12:00', NULL),
+  ('RCHC', 'ADS-04', '4B', 'ITIID', 3, '12:00', '14:00', NULL),
+  ('RCHC', 'ADS-04', '4B', 'ITIID', 5, '09:00', '10:00', NULL),
+  ('RCHC', 'ADS-04', '4C', 'ITIID', 1, '08:00', '10:00', NULL),
+  ('RCHC', 'ADS-04', '4C', 'ITIID', 3, '14:00', '16:00', NULL),
+  ('RCHC', 'ADS-04', '4C', 'ITIID', 5, '10:00', '11:00', NULL),
+  ('JPVC', 'ETI-07', '7A', 'ITIID', 1, '13:00', '15:00', NULL),
+  ('JPVC', 'ETI-07', '7A', 'ITIID', 3, '12:00', '14:00', NULL),
+  ('JPVC', 'ETI-07', '7B', 'ITIID', 2, '10:00', '12:00', NULL),
+  ('JPVC', 'ETI-07', '7B', 'ITIID', 5, '14:00', '16:00', NULL),
+  ('JPVC', 'FRE-01', '1A', 'ITIID', 3, '08:00', '10:00', NULL),
+  ('JPVC', 'FRE-01', '1A', 'ITIID', 4, '14:00', '16:00', NULL),
+  ('JPVC', 'FRE-01', '1B', 'ITIID', 1, '10:00', '12:00', NULL),
+  ('JPVC', 'FRE-01', '1B', 'ITIID', 5, '08:00', '10:00', NULL),
+  ('JPVC', 'FRE-01', '1C', 'ITIID', 2, '08:00', '10:00', NULL),
+  ('JPVC', 'FRE-01', '1C', 'ITIID', 5, '12:00', '14:00', NULL),
+  ('EJPS', 'HAG-07', '7A', 'IAS', 1, '12:00', '14:00', NULL),
+  ('EJPS', 'HAG-07', '7A', 'IAS', 2, '12:00', '14:00', NULL),
+  ('EJPS', 'HAG-07', '7A', 'IN', 1, '10:00', '12:00', NULL),
+  ('EJPS', 'HAG-07', '7A', 'IN', 2, '10:00', '12:00', NULL),
+  ('EJPS', 'HAG-07', '7A', 'ITIID', 1, '09:00', '10:00', NULL),
+  ('EJPS', 'HAG-07', '7A', 'ITIID', 3, '09:00', '11:00', NULL),
+  ('EJPS', 'HAG-07', '7A', 'ITIID', 4, '11:00', '12:00', NULL),
+  ('EJPS', 'HAG-07', '7B', 'ITIID', 3, '12:00', '14:00', NULL),
+  ('EJPS', 'HAG-07', '7B', 'ITIID', 4, '09:00', '11:00', NULL),
+  ('EJPS', 'HAG-07', '7C', 'ITIID', 2, '09:00', '10:00', NULL),
+  ('EJPS', 'HAG-07', '7C', 'ITIID', 3, '11:00', '12:00', NULL),
+  ('EJPS', 'HAG-07', '7C', 'ITIID', 4, '12:00', '14:00', NULL),
+  ('IUNS', 'ING6-07', '7A', 'ITIID', 2, '14:00', '16:00', NULL),
+  ('IUNS', 'ING6-07', '7A', 'ITIID', 3, '08:00', '09:00', NULL),
+  ('IUNS', 'ING6-07', '7A', 'ITIID', 5, '12:00', '14:00', NULL),
+  ('IUNS', 'ING6-07', '7B', 'ITIID', 4, '12:00', '14:00', NULL),
+  ('IUNS', 'ING6-07', '7B', 'ITIID', 5, '09:00', '12:00', NULL),
+  ('IUNS', 'ING6-07', '7C', 'ITIID', 3, '09:00', '11:00', NULL),
+  ('IUNS', 'ING6-07', '7C', 'ITIID', 4, '14:00', '15:00', NULL),
+  ('IUNS', 'ING6-07', '7C', 'ITIID', 5, '14:00', '16:00', NULL),
+  ('IUNS', 'ING4-04', '4A', 'ITIID', 2, '08:00', '10:00', NULL),
+  ('IUNS', 'ING4-04', '4A', 'ITIID', 3, '13:00', '14:00', NULL),
+  ('IUNS', 'ING4-04', '4A', 'ITIID', 4, '10:00', '12:00', NULL),
+  ('IUNS', 'ING4-04', '4B', 'ITIID', 2, '12:00', '14:00', NULL),
+  ('IUNS', 'ING4-04', '4B', 'ITIID', 4, '08:00', '10:00', NULL),
+  ('IUNS', 'ING4-04', '4B', 'ITIID', 5, '08:00', '09:00', NULL),
+  ('IUNS', 'ING3-03', '3A', 'IMA', 2, '10:00', '12:00', NULL),
+  ('IUNS', 'ING3-03', '3A', 'IMA', 3, '11:00', '13:00', NULL),
+  ('IUNS', 'ING3-03', '3A', 'IMA', 4, '15:00', '16:00', NULL);
 
 -- Cada clave de la carga debe existir en docentes y materias
 DO $$
@@ -162,8 +278,8 @@ FROM (VALUES
   ('243691', '2026-12-01', '11:00', '11:30', 'Revisión de restricciones EXCLUDE',       'pendiente'),
   ('243702', '2026-12-01', '10:00', '10:30', 'Mismo horario, pero cancelada',           'cancelada'),
   ('243810', '2026-12-02', '13:00', '13:30', 'Roles y permisos en Supabase',            'pendiente'),
-  ('243655', '2026-12-03', '12:00', '12:30', 'Índices y EXPLAIN ANALYZE',               'atendida'),
-  ('251120', '2026-12-04', '09:00', '09:30', 'Conexión de la API con Supabase',         'pendiente')
+  ('243655', '2026-12-03', '16:30', '17:00', 'Índices y EXPLAIN ANALYZE',               'atendida'),
+  ('251120', '2026-12-04', '16:00', '16:30', 'Conexión de la API con Supabase',         'pendiente')
 ) AS v (matricula, fecha, ini, fin, motivo, estado)
 JOIN estudiantes e ON e.matricula = v.matricula
 JOIN docentes    d ON d.clave_docente = 'MVRL';
@@ -248,7 +364,7 @@ BEGIN
            (SELECT COUNT(*) FROM horarios)
     INTO n_doc, n_mat, n_gru, n_asi, n_hor;
     IF (n_doc, n_mat, n_gru, n_asi, n_hor) <> (9, 14, 14, 36, 97) THEN
-        RAISE WARNING 'Carga incompleta: % docentes, % materias, % grupos, % asignaciones, % bloques',
+        RAISE EXCEPTION 'Carga incompleta: % docentes, % materias, % grupos, % asignaciones, % bloques',
                       n_doc, n_mat, n_gru, n_asi, n_hor;
     END IF;
 END $$;
