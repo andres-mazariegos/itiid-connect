@@ -22,3 +22,7 @@ npm-debug.log*
 *.dump
 *.gz
 respaldos-itiid/
+
+# Nombres reales de docentes y archivos de entrega: no van al repositorio público
+*_privado.sql
+entrega/

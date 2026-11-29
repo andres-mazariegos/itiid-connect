@@ -1,12 +1,14 @@
 # Pasos para la Unidad III: migración, MongoDB, API, frontend y Railway
 
+**Objetivo del proyecto:** un estudiante escribe su matrícula, ve a los docentes que le dan clase este cuatrimestre y a su tutora, ve cuándo tienen hora libre y les pide una asesoría, una tutoría o una revisión de calificación antes de la captura en SIAUP.
+
 Esta guía va en orden. Cada paso dice dónde se hace (Supabase, Atlas, tu terminal, GitHub o Railway) y qué debe salir para saber que quedó bien.
 
 Al final quedan tres piezas en la nube:
 
 | Pieza | Dónde vive | Qué guarda o hace |
 |---|---|---|
-| PostgreSQL | Supabase (lo que montó Heber) | Docentes, horarios, citas, roles y RLS |
+| PostgreSQL | Supabase (lo que montó Heber) | Docentes, tutores, horarios, calendario, citas, roles y RLS |
 | MongoDB | Atlas, cluster gratis M0 (el de la U2) | Bitácora de cada petición a la API |
 | API y frontend | Railway (plan Hobby), dos servicios | La API habla con las dos bases; la página solo habla con la API |
 
@@ -15,48 +17,37 @@ Antes de empezar, dos avisos:
 - **Lo que hizo Heber en Supabase se queda.** No se vuelve a correr `01_esquema.sql` ni se borra el esquema. El script `06` solo agrega lo que falta y cambia los datos de prueba por los horarios reales. Los datos de prueba no se pierden: se copian al esquema `itiid_respaldo_v1`.
 - **La página en Railway es pública.** Cualquiera con el enlace la puede abrir. Por eso el repositorio solo tiene las claves de los docentes (MVRL, HISC...). Si en Supabase corren `nombres_docentes_privado.sql`, los nombres completos y sus horarios quedan visibles en internet. Lo recomendable es no correrlo en la base que usa Railway, o correrlo solo para la presentación y luego regresar a las claves (paso 2.6).
 
-## Paso 1. Poner los archivos nuevos (tu terminal)
+## Paso 1. Dos repositorios: qué va en cada uno
 
-El zip trae dos carpetas:
+El proyecto **no** es Next.js ni una sola app: son dos programas separados, cada uno en su repositorio y cada uno como un servicio en Railway.
 
-- `itiid-connect/`: el **backend** (API, scripts SQL, script de MongoDB). Va encima del repo que ya tienes.
-- `itiid-connect-web/`: el **frontend**. Será un repo nuevo (paso 6).
+| Repositorio | Qué tiene | Estado |
+|---|---|---|
+| `itiid-connect` (backend) | Scripts SQL, script de MongoDB, la API en `api/`, pruebas, README y este archivo | Ya existe en GitHub (andres-mazariegos/itiid-connect) |
+| `itiid-connect-web` (frontend) | La página (`public/`) y un servidor chiquito (`server.js`) que la entrega | Hay que crearlo (paso 6.2) |
 
-En Kali, desde tu carpeta personal:
+La página nunca se conecta a las bases: solo le habla a la API por HTTPS. Por eso el frontend no tiene ninguna contraseña.
 
-```bash
-cd ~/itiid-connect
-git pull
-unzip -o ~/Descargas/ITIID-Connect-U3.zip -d /tmp/u3
-cp -r /tmp/u3/itiid-connect/. ~/itiid-connect/
-cp -r /tmp/u3/itiid-connect-web ~/itiid-connect-web
-git status
-```
-
-En Windows (PowerShell), si los repos van en el Escritorio:
+En Windows (PowerShell), con el zip `ITIID-Connect-Final.zip` en Descargas, se copia **encima** del repo que ya tienes. Ojo: esto **crea** la carpeta `itiid-connect-web` junto a `itiid-connect` en tu Escritorio:
 
 ```powershell
-cd $HOME\OneDrive\Desktop\itiid-connect
-git pull
-Expand-Archive $HOME\Downloads\ITIID-Connect-U3.zip -DestinationPath $env:TEMP\u3 -Force
-Copy-Item $env:TEMP\u3\itiid-connect\* . -Recurse -Force
-Copy-Item $env:TEMP\u3\itiid-connect-web ..\itiid-connect-web -Recurse
+$zip = "$HOME\Downloads\ITIID-Connect-Final.zip"
+$tmp = "$env:TEMP\itiid-final"
+Expand-Archive $zip -DestinationPath $tmp -Force
+$base = "$HOME\OneDrive\Desktop"
+robocopy "$tmp\itiid-connect" "$base\itiid-connect" /E /XD node_modules .git /XF .env
+robocopy "$tmp\itiid-connect-web" "$base\itiid-connect-web" /E /XD node_modules .git /XF .env
+cd "$base\itiid-connect"
 git status
 ```
 
-`git status` debe mostrar como nuevos `PASOS.md`, `nosql/`, `api/` y `sql/09_bitacora_postgres_opcional.sql`, y como modificados `README.md`, `.gitignore`, `sql/06_migracion_de_horarios.sql`, `sql/07_api.sql` y `pruebas/03_transacciones.sql`. **No debe aparecer ningún `.env`.**
-
-Qué cambió en lo que ya estaba en GitHub:
-
-- `06_migracion_de_horarios.sql` tenía marcados como `PENDIENTE` 8 docentes, 13 materias y los 97 bloques de clase, así que solo cargaba 1 docente y 0 horarios. Ya trae todos los datos reales, dos citas de ejemplo que caían en hora de clase se movieron, y si la carga sale incompleta ahora marca error en lugar de solo un aviso.
-- `07_api.sql` ahora actualiza `vw_citas` (le agrega al final `id_docente`, `hora_inicio` y `hora_fin`, que usa la API) y `vw_carga_docente` (el grupo dice la carrera, porque hay un 7A de ITIID, otro de IN y otro de IAS).
-- `pruebas/03_transacciones.sql`: el bloque B probaba un choque con clase el lunes a las 10:30, que era clase en los datos de prueba pero no en el horario real. Ahora usa las 14:30 (MVRL da clase a 7C de 14:00 a 16:00).
+`git status` debe mostrar como nuevos `sql/10_identificacion_calendario.sql`, `api/src/rutas/estudiantes.js` y `docs/diagrama_er.dot`, y como modificados el README, este archivo, la API, las pruebas, `app/` y `docs/diagrama_er.png`. **No debe aparecer ningún `.env`.**
 
 ## Paso 2. Actualizar la base en Supabase (SQL Editor)
 
 Proyecto `itiid-connect` > **SQL Editor** > **New query**. Cada archivo se pega completo y se le da **Run**.
 
-Por las capturas de Heber, en Supabase sigue la primera versión (01 a 05, con "Laura Gómez"). Entonces **solo** se corren, en este orden: `06_migracion_de_horarios.sql`, `07_api.sql` y `08_integridad_auditoria.sql`. No vuelvan a correr 01: borraría todo.
+Por las capturas de Heber, en Supabase sigue la primera versión (01 a 05, con "Laura Gómez"). Entonces **solo** se corren, en este orden: `06_migracion_de_horarios.sql`, `07_api.sql`, `08_integridad_auditoria.sql` y `10_identificacion_calendario.sql`. No vuelvan a correr 01: borraría todo. (El 09 no se corre porque usamos MongoDB Atlas para la bitácora.)
 
 ### 2.1 Migración a horarios reales
 
@@ -92,6 +83,28 @@ INSERT INTO citas (id_estudiante, id_docente, fecha, hora_inicio, hora_fin, moti
 VALUES (3, 1, '2026-12-01', '10:15', '10:45', 'prueba de traslape');
 ```
 
+### 2.2c El objetivo: matrícula, tutora, tipo de cita y plazo de SIAUP
+
+Pega todo `sql/10_identificacion_calendario.sql` y dale **Run**. Agrega:
+
+- `grupos.id_tutor` y a la tutora de 7C con la clave `TUT7C` (su nombre real va en el archivo privado, paso 2.6).
+- `citas.tipo`: `asesoria`, `tutoria` o `revision_calificacion`.
+- La tabla `fechas_academicas` con el calendario del cuatrimestre; la captura de calificaciones en SIAUP es el **15 de diciembre de 2026**. Si el calendario oficial dice otra fecha: `UPDATE itiid.fechas_academicas SET fecha = '2026-12-XX' WHERE tipo = 'captura_calificaciones';`
+- Las funciones `perfil_estudiante`, `docentes_de_estudiante` y `horas_libres`, y la nueva `registrar_cita` con las reglas "solo tus docentes" y "revisión antes de la captura".
+
+Para comprobarlo (los dos últimos deben dar error):
+
+```sql
+SET search_path TO itiid;
+SELECT * FROM perfil_estudiante('243790');           -- Carlos Andrés M., 7C, tutora
+SELECT * FROM docentes_de_estudiante('243790');      -- 7 docentes + la tutora
+SELECT registrar_cita('243790', 1, '2026-12-14', '17:00', '17:30', '¿Por qué tengo 8 en la U3?', 'revision_calificacion');
+SELECT registrar_cita('243790', 1, '2026-12-16', '17:00', '17:30', 'Revisión tardía', 'revision_calificacion');  -- Fuera de plazo
+SELECT registrar_cita('243790', 2, '2026-12-14', '18:00', '18:30', 'Dudas', 'asesoria');                          -- No permitido
+```
+
+Captura esa pantalla (Figura "Reglas nuevas de registrar_cita" de la documentación).
+
 ### 2.3 Contraseña del usuario de la API
 
 El usuario `api_itiid` se crea **sin contraseña** para que ninguna quede escrita en GitHub. Pónsela tú en una consulta nueva, solo esta línea:
@@ -118,7 +131,7 @@ RESET ROLE;
 
 ### 2.5 Revisar que todo sigue funcionando
 
-Vuelve a correr `pruebas/01_consultas.sql` completo. En `02`, `03` y `04`, un bloque a la vez como antes. Deben salir los mismos errores "esperados": 9 en restricciones, 2 en transacciones y 5 en permisos.
+Vuelve a correr `pruebas/01_consultas.sql` completo. En `02`, `03` y `04`, un bloque a la vez como antes. Deben salir los mismos errores "esperados": 9 en restricciones, 2 en transacciones y 5 en permisos. El script 10 no cambia esos números.
 
 ### 2.6 Nombres reales (opcional, lee el aviso de arriba)
 
@@ -147,8 +160,8 @@ Atlas > **Network Access** > **Add IP Address** > **Allow access from anywhere**
 
 Con el `mongosh` que instalaste en la U2, entrando con **tu usuario administrador de la U2** (el que puede crear validadores):
 
-```bash
-cd ~/itiid-connect
+```powershell
+cd $HOME\OneDrive\Desktop\itiid-connect
 mongosh "mongodb+srv://comercio-u2.zepcsbi.mongodb.net/" --apiVersion 1 --username TU_USUARIO_ADMIN --file nosql/bitacora.mongodb.js
 ```
 
@@ -181,95 +194,119 @@ node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"
 
 Guarda las tres cosas (`DATABASE_URL`, `MONGODB_URI`, `ADMIN_TOKEN`) en un lugar seguro. No las pegues en el chat del equipo, en capturas ni en el repo.
 
-## Paso 5. Probar en tu compu (opcional, recomendado)
+## Paso 5. Probar en tu compu (Windows, con Docker)
 
-Necesitas Node.js 20 o más nuevo (`node -v`). Si no lo tienes, ojo: esto **instala Node** en Kali:
+Ya lo tienes funcionando del intento anterior (Docker en el puerto 5433). Como la base de Docker ya existía, el script 10 **no** se corre solo; córrelo una vez:
 
-```bash
-sudo apt update && sudo apt install -y nodejs npm
+```powershell
+cd $HOME\OneDrive\Desktop\itiid-connect
+docker start itiid_postgres
+docker exec itiid_postgres psql -U postgres -d itiid -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/10_identificacion_calendario.sql
 ```
 
-Terminal 1, la API:
+Debe terminar con `COMMIT`. (La carpeta `sql` está conectada al contenedor, por eso el archivo ya está adentro.)
 
-```bash
-cd ~/itiid-connect/api
+Terminal 1, la API (el `.env` ya lo tienes):
+
+```powershell
+cd $HOME\OneDrive\Desktop\itiid-connect\api
 npm install
-cp .env.example .env
-nano .env        # DATABASE_URL, ADMIN_TOKEN, MONGODB_URI y CORS_ORIGINS=http://localhost:8080
 npm run dev
 ```
 
 Terminal 2, el frontend:
 
-```bash
-cd ~/itiid-connect-web
-API_URL=http://localhost:3000 npm start
+```powershell
+cd $HOME\OneDrive\Desktop\itiid-connect-web
+$env:API_URL = "http://localhost:3000"
+npm start
 ```
 
-Abre `http://localhost:8080`. El puntito verde debe decir "Conectado a PostgreSQL y a MongoDB Atlas".
+Abre `http://localhost:8080`, escribe `243790` y da **Ver mis docentes**. Debe salir "Hola, Carlos Andrés M.", el aviso de días para la captura en SIAUP y el tablero con 8 renglones (la tutora y los 7 docentes de 7C).
 
 Terminal 3, la prueba de humo:
 
-```bash
-cd ~/itiid-connect/api
+```powershell
+cd $HOME\OneDrive\Desktop\itiid-connect\api
 npm run humo
 ```
 
-Deben salir 18 líneas con `OK` y al final `Todo bien`. Esa prueba crea una cita, la actualiza y la borra, así que no deja basura.
+Deben salir 28 líneas con `OK` y al final `Todo bien`.
 
 ## Paso 6. Subir a GitHub
 
 ### 6.1 Backend (el repo que ya existe)
 
-Primero confirma que el `.env` está protegido. Este comando debe imprimir `api/.env`; si no imprime nada, **no hagas commit** y avísame:
+Antes de cualquier commit, que Git sepa quién eres (una sola vez por computadora):
 
-```bash
-cd ~/itiid-connect
+```powershell
+git config --global user.name "Carlos Andrés Mazariegos Laguna"
+git config --global user.email "243790@ids.upchiapas.edu.mx"
+```
+
+Confirma que el `.env` está protegido. Este comando debe imprimir `api/.env`; si no imprime nada, **no hagas commit**:
+
+```powershell
+cd $HOME\OneDrive\Desktop\itiid-connect
 git check-ignore api/.env
 ```
 
-Después, en cinco commits para que el historial se entienda:
+Commits separados, para que el historial se entienda:
 
-```bash
-git add sql/06_migracion_de_horarios.sql sql/07_api.sql sql/09_bitacora_postgres_opcional.sql pruebas/03_transacciones.sql
-git commit -m "Completa la migración con los 97 bloques reales y actualiza las vistas para la API"
+```powershell
+git add sql/10_identificacion_calendario.sql
+git commit -m "Objetivo en la base: tutor del grupo, tipo de cita, calendario SIAUP e identificación con matrícula"
 
-git add nosql
-git commit -m "Colección bitacora en MongoDB Atlas con validador e índice TTL"
+git add api/src pruebas/03_transacciones.sql api/pruebas app
+git commit -m "API: /estudiantes, tablero de horas libres, calendario y tipo de cita; pruebas actualizadas"
 
-git add api/package.json api/package-lock.json api/.env.example api/railway.json api/src
-git commit -m "API REST con Express: CRUD de citas, validación, límites y bitácora en MongoDB"
-
-git add api/pruebas
-git commit -m "Pruebas de humo y de estrés de la API"
-
-git add README.md PASOS.md .gitignore docs
-git commit -m "Documentación de la arquitectura y guía de despliegue en Railway"
+git add README.md PASOS.md docs .gitignore
+git commit -m "README con objetivo y cumplimiento de la rúbrica; diagrama ER actualizado"
 
 git push
 ```
 
-### 6.2 Frontend (repo nuevo)
+Si Heber ya hizo cambios en GitHub, `git push` lo rechaza: corre `git pull --rebase` y vuelve a hacer `git push`.
 
-En GitHub: **New repository** > nombre `itiid-connect-web`, público, **sin** README ni .gitignore (ya vienen en la carpeta). Descripción: "Frontend de ITIID Connect: agenda de asesorías con horarios reales (UP Chiapas)".
+### 6.2 Frontend (repo nuevo), paso a paso
 
-```bash
-cd ~/itiid-connect-web
+1. Entra a [github.com/new](https://github.com/new).
+2. **Owner**: `andres-mazariegos`. **Repository name**: `itiid-connect-web`.
+3. **Description**: `Frontend de ITIID Connect: horas libres de tus docentes y citas (UP Chiapas)`.
+4. **Public**. No marques "Add a README", ni .gitignore, ni licencia (ya vienen en la carpeta).
+5. **Create repository**. GitHub te muestra una página con comandos: no los uses, usa estos:
+
+```powershell
+cd $HOME\OneDrive\Desktop\itiid-connect-web
 git init -b main
 git add .gitignore .env.example package.json railway.json server.js
-git commit -m "Servidor estático con encabezados de seguridad y configuración por entorno"
+git commit -m "Servidor estático sin dependencias, con CSP y configuración por entorno"
 
 git add public/index.html public/404.html public/css public/img public/fuentes
-git commit -m "Página con el estilo de las carreras de la UP Chiapas, diseño responsivo"
+git commit -m "Diseño propio: hoja de horario con marcatextos, tipografía Overpass, responsivo"
 
 git add public/js README.md
-git commit -m "Lista de docentes, pestañas, agenda por día, mis citas y panel docente"
+git commit -m "Identificación con matrícula, tablero de horas libres, pedir cita, tus citas y panel docente"
 
 git remote add origin https://github.com/andres-mazariegos/itiid-connect-web.git
 git push -u origin main
 ```
 
-Invita a Heber y a Axel en **Settings** > **Collaborators**, igual que en el otro repo.
+La primera vez Windows abre una ventana para iniciar sesión en GitHub: entra con tu cuenta.
+
+6. En GitHub, repo `itiid-connect-web` > **Settings** > **Collaborators** > **Add people**: Heber y Axel.
+
+### 6.3 Que Heber y Axel tengan todo
+
+Cada uno, en su computadora:
+
+```powershell
+cd $HOME\Desktop
+git clone https://github.com/andres-mazariegos/itiid-connect.git
+git clone https://github.com/andres-mazariegos/itiid-connect-web.git
+```
+
+Si ya tenían clonado el backend: `cd itiid-connect` y `git pull`. No hace falta "merge" a mano: lo de Heber (01 a 05 y sus pruebas) ya está en el mismo repositorio y lo nuevo va encima.
 
 ## Paso 7. Publicar en Railway (dos servicios en un proyecto)
 
@@ -327,9 +364,9 @@ No hace falta comprar otro dominio ni tocar el de Umbral. Un dominio aguanta muc
 
 Desde tu compu (con Node instalado):
 
-```bash
-cd ~/itiid-connect/api
-node pruebas/humo.mjs https://DOMINIO-DE-LA-API TU_ADMIN_TOKEN
+```powershell
+cd $HOME\OneDrive\Desktop\itiid-connect\api
+node pruebas/humo.mjs https://DOMINIO-DE-LA-API TU_ADMIN_TOKEN     # 28 OK
 node pruebas/estres.mjs https://DOMINIO-DE-LA-API 1000 50
 ```
 
@@ -358,18 +395,17 @@ Los documentos se borran solos a los 30 días (índice TTL `ttl_fecha`), así qu
 
 ## Paso 10. Respaldo (los planes gratis no lo hacen por ti)
 
-Supabase Free no incluye respaldos automáticos y en Atlas M0 la propia documentación recomienda `mongodump`. Ojo: esto **instala** las herramientas cliente de PostgreSQL en Kali:
+Supabase Free no incluye respaldos automáticos y en Atlas M0 la propia documentación recomienda `mongodump`. En Windows ya tienes PostgreSQL instalado (es el que ocupaba el puerto 5432), así que `pg_dump` ya está en tu computadora; `mongodump` viene en las *MongoDB Database Tools* que usaste en la U2. Ojo: esto **crea** la carpeta `respaldos-itiid` en tu Escritorio (fuera de los repos, para que no se suba a GitHub):
 
-```bash
-sudo apt install -y postgresql-client
-mkdir -p ~/respaldos-itiid && cd ~/respaldos-itiid
-pg_dump "CADENA_SESSION_POOLER_CON_USUARIO_POSTGRES" --schema=itiid -Fc -f itiid_respaldo.dump
-pg_restore --list itiid_respaldo.dump | head -20
+```powershell
+$pg = (Get-ChildItem "C:\Program Files\PostgreSQL\*\bin\pg_dump.exe" | Select-Object -Last 1).FullName
+mkdir $HOME\OneDrive\Desktop\respaldos-itiid; cd $HOME\OneDrive\Desktop\respaldos-itiid
+& $pg "CADENA_SESSION_POOLER_CON_USUARIO_POSTGRES" --schema=itiid -Fc -f itiid_respaldo.dump
 mongodump --uri="TU_MONGODB_URI" --db=itiid_connect --archive=bitacora.gz --gzip
 mongorestore --uri="TU_MONGODB_URI" --archive=bitacora.gz --gzip --nsFrom="itiid_connect.*" --nsTo="itiid_restaurada.*"
 ```
 
-Si `pg_dump` dice que la versión del servidor es más nueva, instala la versión que te pida (por ejemplo `postgresql-client-17`). Los archivos de respaldo **no** se suben a GitHub.
+Si `pg_dump` dice que la versión del servidor es más nueva que la tuya, haz el respaldo desde el contenedor de Docker, que trae PostgreSQL 18: `docker exec itiid_postgres pg_dump "CADENA" --schema=itiid -Fc -f /tmp/r.dump` y luego `docker cp itiid_postgres:/tmp/r.dump .` Los archivos de respaldo **no** se suben a GitHub.
 
 ## Paso 11. Capturas que faltan en la documentación
 
@@ -378,21 +414,24 @@ Los números son los de las figuras del documento. Cada captura va en pantalla c
 | Figura | Qué capturar | Dónde | Quién |
 |---|---|---|---|
 | 9 | La fila final del script 06 (9, 14, 14, 36, 97...) | Supabase, SQL Editor, al correr `06_migracion_de_horarios.sql` | Heber |
-| 10 | El error "conflicting key value violates exclusion constraint" | Supabase, SQL Editor, el `INSERT` del paso 2.2b | Heber |
-| 23, 25, 27 | La tabla `citas` antes y después de crear, cambiar y borrar | Supabase > Table Editor > esquema `itiid` > `citas` | Heber |
+| 10 | Las pruebas del paso 2.2c: un folio, "Fuera de plazo" y "No permitido" | Supabase, SQL Editor, después de correr `10_identificacion_calendario.sql` | Heber |
+| 11 | El error "conflicting key value violates exclusion constraint" | Supabase, SQL Editor, el `INSERT` del paso 2.2b | Heber |
+| 24, 26, 28 | La tabla `citas` antes y después de crear, cambiar y borrar (que se vea la columna `tipo`) | Supabase > Table Editor > esquema `itiid` > `citas` | Heber |
 | 7 | El cluster M0 activo | Atlas > Clusters | Carlos |
-| 11 | La salida del script: colección creada, índices y "Esperado, el validador rechazó..." | Terminal con `mongosh ... --file nosql/bitacora.mongodb.js` (paso 3.3) | Carlos |
+| 12 | La salida del script: colección creada, índices y "Esperado, el validador rechazó..." | Terminal con `mongosh ... --file nosql/bitacora.mongodb.js` (paso 3.3) | Carlos |
 | 3 | Un documento de la bitácora abierto | Atlas > Browse Collections > `itiid_connect` > `bitacora` (después de usar la página) | Carlos |
 | 4 | Las pestañas **Indexes** (ttl_fecha, ruta_fecha, estado_fecha) y **Validation** | Atlas > misma colección | Carlos |
-| 20 | `mongodump` y `mongorestore` terminados | Terminal (paso 10) | Carlos |
+| 21 | `mongodump` y `mongorestore` terminados | Terminal (paso 10) | Carlos |
 | 8 | Los dos servicios en estado Active | Railway > el proyecto | Carlos |
-| 19 | Las variables con los valores ocultos | Railway > itiid-connect-api > Variables | Carlos |
-| 21 | `/api/salud` con `"base":"ok"`, `"base_bitacora":"ok"`, `"destino":"mongodb"` | Navegador | Carlos |
-| 32 | 18 líneas OK y "Todo bien" | Terminal con `node pruebas/humo.mjs https://DOMINIO-API TU_ADMIN_TOKEN` | Carlos |
-| 33 | La prueba de estrés y la gráfica de CPU al mismo tiempo | Terminal con `node pruebas/estres.mjs https://DOMINIO-API 1000 50` y Railway > Metrics | Carlos |
-| 34 | `/api/salud` con `"base_bitacora":"sin conexión"` y luego otra vez en `ok` | Paso 8, quitando y regresando la regla de Network Access en Atlas | Carlos |
-| 22, 24, 26, 28, 29, 30 | Agendar, Mis citas, Historial, Agenda del día, Horario semanal, Panel con bitácora | La página publicada (que se vea el dominio en la barra) | Axel |
-| 31 | El mensaje "Conflicto: el docente ya tiene una cita en ese horario" | Dos pestañas con la página en el mismo docente, día y hora libre: agenda en una y luego en la otra | Axel |
+| 20 | Las variables con los valores ocultos | Railway > itiid-connect-api > Variables | Carlos |
+| 22 | `/api/salud` con `"base":"ok"`, `"base_bitacora":"ok"`, `"destino":"mongodb"` | Navegador | Carlos |
+| 33 | 28 líneas OK y "Todo bien" | Terminal con `node pruebas/humo.mjs https://DOMINIO-API TU_ADMIN_TOKEN` | Carlos |
+| 34 | La prueba de estrés y la gráfica de CPU al mismo tiempo | Terminal con `node pruebas/estres.mjs https://DOMINIO-API 1000 50` y Railway > Metrics | Carlos |
+| 35 | `/api/salud` con `"base_bitacora":"sin conexión"` y luego otra vez en `ok` | Paso 8, quitando y regresando la regla de Network Access en Atlas | Carlos |
+| 29 | El tablero con la matrícula 243790: saludo, aviso de días para SIAUP y horas libres | La página publicada (que se vea el dominio en la barra) | Axel |
+| 30 | Pedir cita con "Revisión de calificación" elegida | La página publicada | Axel |
+| 23, 25, 27, 31 | Cita pedida con su folio, Tus citas, Historial de cambios, Panel con bitácora | La página publicada | Axel |
+| 32 | El mensaje "Conflicto: el docente ya tiene una cita en ese horario" | Dos pestañas: una con 243790 y otra con 243691, mismo docente, día y hora; se pide en una y luego en la otra | Axel |
 
 ## Evidencias para la rúbrica
 
@@ -400,9 +439,9 @@ Los números son los de las figuras del documento. Cada captura va en pantalla c
 |---|---|
 | Arquitectura (10) | El diagrama del README y los dos servicios dentro del proyecto de Railway |
 | Conexión a la nube y credenciales seguras (10) | Variables de Railway con los valores ocultos, `git check-ignore api/.env`, `/api/salud` con las dos bases en `ok` |
-| CRUD (15) | Agendar desde la página (crear), "Mis citas" (leer), cambiar estado en el panel (actualizar), borrar en el panel (borrar), con la tabla `citas` de Supabase antes y después |
-| Consumo y visualización (10) | La línea del día con clases y horas libres, el horario semanal y los estados de cargando, vacío y error |
-| Validación y códigos HTTP (7) | Un `409` al agendar en hora de clase, un `400` con matrícula mala y la bitácora con 201, 204, 400, 401, 404 y 429 |
+| CRUD (15) | Pedir cita desde el tablero (crear), "Tus citas" (leer), cambiar estado en el panel (actualizar), borrar en el panel (borrar), con la tabla `citas` de Supabase antes y después |
+| Consumo y visualización (10) | El tablero de horas libres de tus docentes, el aviso del plazo de SIAUP y los estados de cargando, vacío y error |
+| Validación y códigos HTTP (7) | Un `409` al agendar en hora de clase, un `422` por "Fuera de plazo", un `400` con matrícula mala y la bitácora con 201, 204, 400, 401, 404 y 429 |
 | Seguridad (4) | La prueba con `doc_mvrl` del paso 2.4, el `401` sin clave, el usuario `itiid_api` con permiso solo sobre `itiid_connect` y los `429` de la prueba de estrés |
 | Repositorio y evidencias (4) | Los commits en los dos repos y este archivo |
 
