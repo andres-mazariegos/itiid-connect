@@ -6,9 +6,11 @@ import { ErrorHttp, manejarErrores } from './errores.js';
 import {
   cors, encabezados, limiteGeneral, soloJson,
 } from './seguridad.js';
-import rutasCitas from './rutas/citas.js';
-import rutasDocentes from './rutas/docentes.js';
-import rutasEstudiantes from './rutas/estudiantes.js';
+import { cargarSesion, protegerCsrf } from './sesion.js';
+import rutasAuth from './rutas/auth.js';
+import rutasCoordinacion from './rutas/coordinacion.js';
+import rutasDocente from './rutas/docente.js';
+import rutasEstudiante from './rutas/estudiante.js';
 import rutasSistema from './rutas/sistema.js';
 
 export function crearApp() {
@@ -28,10 +30,13 @@ export function crearApp() {
   api.use(soloJson);
   api.use(express.json({ limit: '10kb' }));
   api.use((req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+  api.use(protegerCsrf);
+  api.use(cargarSesion);
   api.use('/', rutasSistema);
-  api.use('/docentes', rutasDocentes);
-  api.use('/estudiantes', rutasEstudiantes);
-  api.use('/citas', rutasCitas);
+  api.use('/auth', rutasAuth);
+  api.use('/', rutasEstudiante);
+  api.use('/', rutasDocente);
+  api.use('/', rutasCoordinacion);
   api.use((req, res, next) => next(new ErrorHttp(404, 'Esa ruta no existe en la API.')));
   app.use('/api', api);
 

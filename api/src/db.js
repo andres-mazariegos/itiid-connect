@@ -54,3 +54,22 @@ export function consulta(texto, valores) {
 export async function cerrarPools() {
   await Promise.allSettled([pool.end(), poolBitacora.end()]);
 }
+
+// Ejecuta varias consultas en UNA transacción "a nombre" de la cuenta que
+// inició sesión. set_config(..., true) solo dura esa transacción, y las
+// políticas RLS de la base la leen para filtrar las citas.
+export async function comoCuenta(idCuenta, trabajo) {
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+    await cliente.query("SELECT set_config('itiid.id_cuenta', $1, true)", [String(idCuenta || '')]);
+    const resultado = await trabajo(cliente);
+    await cliente.query('COMMIT');
+    return resultado;
+  } catch (err) {
+    await cliente.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    cliente.release();
+  }
+}

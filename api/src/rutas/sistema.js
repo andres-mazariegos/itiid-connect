@@ -1,10 +1,10 @@
-// Rutas de sistema: salud, resumen, sesión de docente y bitácora
+// Rutas públicas: salud, calendario escolar y catálogo de motivos.
 import { Router } from 'express';
 import { consulta, pool } from '../db.js';
 import { conCache } from '../cache.js';
-import { estadoBitacora, leerBitacora, pingBitacora } from '../bitacora.js';
+import { estadoBitacora, pingBitacora } from '../bitacora.js';
 import { ErrorHttp } from '../errores.js';
-import { limiteIntentosToken, requiereToken } from '../seguridad.js';
+import { esFechaValida } from '../validar.js';
 
 const router = Router();
 const arranque = new Date().toISOString();
@@ -13,84 +13,53 @@ const arranque = new Date().toISOString();
 router.get('/salud', async (req, res) => {
   const inicio = Date.now();
   let base = 'ok';
-  try {
-    await consulta('SELECT 1');
-  } catch {
-    base = 'sin conexión';
-  }
+  try { await consulta('SELECT 1'); } catch { base = 'sin conexión'; }
   const bitacoraOk = await pingBitacora();
+  const b = estadoBitacora();
   res.status(base === 'ok' ? 200 : 503).json({
     estado: base === 'ok' ? 'ok' : 'degradado',
     base,
     base_bitacora: bitacoraOk ? 'ok' : 'sin conexión',
+    destino_bitacora: b.destino,
     ms: Date.now() - inicio,
     desde: arranque,
     pool: { total: pool.totalCount, libres: pool.idleCount, esperando: pool.waitingCount },
-    bitacora: estadoBitacora(),
   });
 });
 
-// GET /api/resumen -> cuántas citas hay por estado
-router.get('/resumen', async (req, res) => {
-  const datos = await conCache('resumen', 10, async () => {
-    const [estados, tipos] = await Promise.all([
-      consulta('SELECT estado, total FROM itiid.vw_resumen_citas'),
-      consulta('SELECT tipo, total FROM itiid.vw_citas_por_tipo'),
-    ]);
-    return { estados: estados.rows, tipos: tipos.rows };
-  });
-  res.json({ datos: datos.estados, por_tipo: datos.tipos });
-});
-
-// GET /api/calendario -> fechas del cuatrimestre activo (captura en SIAUP, inhábiles...)
+// GET /api/calendario?desde=2026-11-01&hasta=2027-01-31
+// Eventos del Calendario Escolar 2026-2027 día por día, más los cuatrimestres
 router.get('/calendario', async (req, res) => {
-  const datos = await conCache('calendario', 300, async () => {
+  const desde = req.query.desde || '2026-08-01';
+  const hasta = req.query.hasta || '2027-09-30';
+  if (!esFechaValida(desde) || !esFechaValida(hasta) || hasta < desde) throw new ErrorHttp(400, 'desde y hasta: AAAA-MM-DD.');
+  const datos = await conCache(`calendario:${desde}:${hasta}`, 600, async () => {
+    const [dias, periodos] = await Promise.all([
+      consulta(
+        `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, tipo, descripcion, bloquea_citas
+         FROM itiid.calendario_entre($1, $2)`,
+        [desde, hasta],
+      ),
+      consulta(
+        `SELECT nombre, to_char(fecha_inicio, 'YYYY-MM-DD') AS inicio, to_char(fecha_fin, 'YYYY-MM-DD') AS fin, estado,
+                to_char(itiid.fin_de_cuatrimestre(fecha_inicio), 'YYYY-MM-DD') AS fin_cuatrimestre
+         FROM itiid.periodos WHERE fecha_fin >= $1 AND fecha_inicio <= $2 ORDER BY fecha_inicio`,
+        [desde, hasta],
+      ),
+    ]);
+    return { dias: dias.rows, periodos: periodos.rows };
+  });
+  res.json(datos);
+});
+
+router.get('/motivos', async (req, res) => {
+  const datos = await conCache('motivos', 600, async () => {
     const { rows } = await consulta(
-      `SELECT periodo, tipo, to_char(fecha, 'YYYY-MM-DD') AS fecha, descripcion, dias_restantes
-       FROM itiid.vw_calendario_activo ORDER BY fecha`,
+      'SELECT id_motivo, tipo_cita, nombre, sensible, pide_materia FROM itiid.motivos ORDER BY tipo_cita, orden, nombre',
     );
     return rows;
   });
   res.json({ datos });
-});
-
-// GET /api/sesion -> 204 si la clave de docente es correcta (la usa la página)
-router.get('/sesion', limiteIntentosToken, requiereToken, (req, res) => {
-  res.status(204).end();
-});
-
-// GET /api/bitacora?limite=50 -> últimas peticiones y números de la última hora
-// (se leen de MongoDB Atlas con find() y aggregate())
-router.get('/bitacora', limiteIntentosToken, requiereToken, async (req, res) => {
-  const limite = req.query.limite === undefined ? 50 : Number(req.query.limite);
-  if (!Number.isInteger(limite) || limite < 1 || limite > 200) {
-    throw new ErrorHttp(400, 'limite: de 1 a 200.');
-  }
-
-  const { datos, ultima_hora: ultimaHora } = await leerBitacora(limite);
-  res.json({ destino: estadoBitacora().destino, ultima_hora: ultimaHora, datos, cola: estadoBitacora() });
-});
-
-// GET /api/historial?limite=30&cita=5 -> cambios de las citas (los guarda un TRIGGER)
-router.get('/historial', limiteIntentosToken, requiereToken, async (req, res) => {
-  const limite = req.query.limite === undefined ? 30 : Number(req.query.limite);
-  if (!Number.isInteger(limite) || limite < 1 || limite > 200) throw new ErrorHttp(400, 'limite: de 1 a 200.');
-  const valores = [limite];
-  let filtro = '';
-  if (req.query.cita !== undefined) {
-    const id = Number(req.query.cita);
-    if (!Number.isInteger(id) || id < 1) throw new ErrorHttp(400, 'cita: número entero positivo.');
-    valores.push(id);
-    filtro = 'WHERE id_cita = $2';
-  }
-  const { rows } = await consulta(
-    `SELECT id_historial, fecha, id_cita, operacion, estado_antes, estado_despues, usuario_bd
-     FROM itiid.historial_citas ${filtro}
-     ORDER BY fecha DESC, id_historial DESC
-     LIMIT $1`,
-    valores,
-  );
-  res.json({ datos: rows });
 });
 
 export default router;

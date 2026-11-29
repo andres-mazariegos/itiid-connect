@@ -1,7 +1,6 @@
-// Candados de la API: encabezados seguros, límite de peticiones,
-// "token" para las operaciones de docente/administrador y protección
-// contra saturación de la base.
-import { createHash, timingSafeEqual } from 'node:crypto';
+// Candados de la API: encabezados seguros, límite de peticiones y
+// protección contra saturación de la base. Las sesiones y el CSRF están
+// en sesion.js.
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import config from './config.js';
@@ -44,45 +43,26 @@ export const limiteEscritura = rateLimit({
   handler: respuesta429,
 });
 
-// Identificarse con matrícula: 40 por minuto por IP. Evita que alguien
-// recorra todas las matrículas para ver quién existe.
-export const limiteIdentificacion = rateLimit({
-  windowMs: 60_000,
-  limit: 40,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  handler: respuesta429,
-});
-
-// Intentos con token equivocado: 10 cada 15 minutos por IP
-export const limiteIntentosToken = rateLimit({
+// Entrar, pedir códigos y aceptar invitaciones: 20 intentos fallidos cada
+// 15 minutos por IP (en la escuela muchos salen con la misma IP). Además, cada cuenta se pausa 15 minutos tras 5
+// contraseñas incorrectas (eso lo guarda la base, ver rutas/auth.js).
+export const limiteAuth = rateLimit({
   windowMs: 15 * 60_000,
-  limit: 10,
+  limit: 20,
   skipSuccessfulRequests: true,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   handler: respuesta429,
 });
 
-// Comparación en tiempo constante (no da pistas de qué tan cerca estuvo)
-const huella = (t) => createHash('sha256').update(String(t)).digest();
-const huellaAdmin = config.adminToken ? huella(config.adminToken) : null;
-
-export function tokenValido(req) {
-  if (!huellaAdmin) return false;
-  const h = req.get('authorization') || '';
-  const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
-  if (!token) return false;
-  return timingSafeEqual(huella(token), huellaAdmin);
-}
-
-export function requiereToken(req, res, next) {
-  if (!tokenValido(req)) {
-    res.setHeader('WWW-Authenticate', 'Bearer');
-    return next(new ErrorHttp(401, 'Necesitas la clave de docente/administrador.'));
-  }
-  return next();
-}
+// Pedir códigos por correo: 5 por hora por IP (que nadie llene buzones)
+export const limiteCodigos = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler: respuesta429,
+});
 
 // Si ya hay demasiadas peticiones esperando conexión, mejor contestar 503
 // rápido que dejar que todo se haga lento y se caiga.
@@ -100,8 +80,9 @@ export function cors(req, res, next) {
   if (origen && config.corsOrigins.includes(origen)) {
     res.setHeader('Access-Control-Allow-Origin', origen);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,DELETE');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,X-ITIID');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Max-Age', '600');
     if (req.method === 'OPTIONS') return res.sendStatus(204);
   }
@@ -110,7 +91,8 @@ export function cors(req, res, next) {
 
 // POST y PATCH deben mandar JSON
 export function soloJson(req, res, next) {
-  if (['POST', 'PATCH', 'PUT'].includes(req.method) && !req.is('application/json')) {
+  const traeCuerpo = Number(req.get('content-length') || 0) > 0 || req.get('transfer-encoding');
+  if (['POST', 'PATCH', 'PUT'].includes(req.method) && traeCuerpo && !req.is('application/json')) {
     return next(new ErrorHttp(415, 'Manda el cuerpo como application/json.'));
   }
   return next();

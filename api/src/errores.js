@@ -14,16 +14,12 @@ export class ErrorHttp extends Error {
 // Traduce los errores de PostgreSQL a códigos HTTP
 function desdePostgres(err) {
   switch (err.code) {
-    case 'P0001': { // RAISE EXCEPTION de registrar_cita: son mensajes nuestros
-      const m = err.message;
-      if (m.startsWith('Conflicto')) return new ErrorHttp(409, m);
-      if (m.startsWith('No hay un estudiante') || m.startsWith('El docente')) return new ErrorHttp(404, m);
-      // Reglas del negocio: no es tu docente, ya pasó la captura en SIAUP, día inhábil
-      if (m.startsWith('No permitido') || m.startsWith('Fuera de plazo') || m.startsWith('Día inhábil')) {
-        return new ErrorHttp(422, m);
-      }
-      return new ErrorHttp(400, m);
-    }
+    // Errores propios de nuestras funciones (RAISE ... USING ERRCODE)
+    case 'IC404': return new ErrorHttp(404, err.message);
+    case 'IC403': return new ErrorHttp(403, err.message);
+    case 'IC409': return new ErrorHttp(409, err.message);
+    case 'IC422': return new ErrorHttp(422, err.message);
+    case 'P0001': return new ErrorHttp(400, err.message);
     case '23514': return new ErrorHttp(400, 'Los datos no cumplen las reglas de la base (CHECK).');
     case '23505': return new ErrorHttp(409, 'Ese registro ya existe.');
     // Restricción EXCLUDE de la tabla citas: dos citas activas encimadas

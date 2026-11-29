@@ -3,7 +3,7 @@
 //
 // Uso:  node pruebas/estres.mjs URL [peticiones] [simultaneas] [ruta]
 //   node pruebas/estres.mjs https://tu-app.up.railway.app 2000 50
-//   node pruebas/estres.mjs http://localhost:3000 500 100 /api/docentes/1/horario
+//   node pruebas/estres.mjs http://localhost:3000 500 100 /api/calendario
 //
 // Qué esperar: la API NO se cae. Si se pasa del límite por IP responde 429
 // (frenada a propósito) y si la base está saturada responde 503 rápido.
@@ -12,8 +12,7 @@ const TOTAL = Number(process.argv[3] || 1000);
 const SIMULTANEAS = Number(process.argv[4] || 50);
 const RUTAS = process.argv[5]
   ? [process.argv[5]]
-  : ['/api/docentes', '/api/docentes/1/horario', '/api/resumen', '/api/salud',
-    `/api/docentes/2/agenda?fecha=${new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10)}`];
+  : ['/api/calendario', '/api/motivos', '/api/salud', '/api/auth/yo'];
 
 const tiempos = [];
 const codigos = {};
