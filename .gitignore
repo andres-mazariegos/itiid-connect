@@ -13,3 +13,12 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Respaldos de la base (no se suben)
+*.dump
+*.gz
+respaldos-itiid/

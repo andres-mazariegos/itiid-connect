@@ -9,7 +9,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_local}
       POSTGRES_DB: itiid
     ports:
-      - "5432:5432"
+      - "5433:5432"   # 5433 afuera para no chocar con un PostgreSQL instalado en Windows
     volumes:
       - ./sql:/docker-entrypoint-initdb.d:ro
       - datos:/var/lib/postgresql
