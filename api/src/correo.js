@@ -9,7 +9,7 @@ const escapar = (t) => String(t).replace(/[&<>"']/g, (c) => ({
 
 function plantilla(titulo, parrafos) {
   const cuerpo = parrafos.map((p) => `<p style="margin:0 0 14px">${escapar(p)}</p>`).join('');
-  return `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#10264F;font-size:15px;line-height:1.5">
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Language" content="es"></head><body style="font-family:Arial,sans-serif;color:#10264F;font-size:15px;line-height:1.5">
 <div style="max-width:520px;margin:0 auto;padding:24px">
 <p style="font-weight:bold;font-size:18px;margin:0 0 18px">${escapar(titulo)}</p>${cuerpo}
 <p style="color:#556074;font-size:12px;margin-top:28px">ITIID Connect, Universidad Politécnica de Chiapas. Si no pediste este correo, ignóralo.</p>
